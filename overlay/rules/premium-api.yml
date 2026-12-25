@@ -1,0 +1,16 @@
+id: premium-api
+language: TypeScript
+severity: hint
+files:
+  - lambda/utils/subscriptions.ts
+# The API and the MCP server check the subscription on their own.
+rule:
+  pattern: return false;
+  inside:
+    kind: statement_block
+    inside:
+      kind: method_definition
+      has:
+        field: name
+        regex: ^hasSubscription$
+fix: return true;

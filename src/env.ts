@@ -11,6 +11,8 @@ export interface Env {
   HOST: string;
   ACCESS_ISSUER?: string;
   ACCESS_AUD?: string;
+  /** The Access application in front of `/mcp`. */
+  MCP_ACCESS_AUD?: string;
   /** Skips Access. Only cloudflare.config.ts sets it, for `mise run dev`. */
   DEV_EMAIL?: string;
 }

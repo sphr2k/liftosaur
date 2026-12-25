@@ -1,0 +1,11 @@
+id: set-times-import
+language: TypeScript
+severity: hint
+files:
+  - lambda/utils/apiv1.ts
+rule:
+  kind: import_statement
+  regex: LiftohistorySerializer_serialize
+fix: |-
+  import { LiftohistorySerializer_serialize } from "../../src/liftohistory/liftohistorySerializer";
+  import { setTimes } from "../../../src/setTimes";

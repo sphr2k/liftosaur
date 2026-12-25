@@ -1,6 +1,6 @@
 import "./globals";
 import type { ScheduledController } from "@cloudflare/workers-types";
-import { accessEmail } from "./access";
+import { accessEmail, isMcpPortal } from "./access";
 import type { Env } from "./env";
 
 export { Account } from "./account";
@@ -14,6 +14,10 @@ export default {
     if (url.pathname === "/api/health") {
       await account(env).health();
       return new Response("ok");
+    }
+    if (url.pathname === "/mcp") {
+      if (!(await isMcpPortal(request, env))) return new Response("Cloudflare Access login required", { status: 401 });
+      return account(env).mcp(request as never) as unknown as Promise<Response>;
     }
     const email = await accessEmail(request, env);
     if (!email) return new Response("Cloudflare Access login required", { status: 401 });
