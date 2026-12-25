@@ -19,15 +19,21 @@ flowchart LR
 
 - **One origin.** App and API share one hostname behind Cloudflare Access. Upstream's build constants for its hosts become the page's origin.
 - **Upstream's API runs whole.** The Worker calls `getRawHandler` from `lambda/index.ts` with its own dependencies (`IDI`). No route is copied or rewritten.
-- **Login is Access.** The Worker verifies the Access token and passes upstream a session for the one account. Upstream's own login is not used.
+- **Login is Access.** The Worker verifies the Access token, and the Durable Object passes upstream a session for the one account, which it creates on first use. Access decides who may log in. Upstream's own login is not used.
+
+## Browser
+
+- **No trackers.** Overlay rules remove Rollbar, Google and Apple scripts from the pages. The Worker replaces the `rollbar` package. Exercise images come from upstream's bucket through the Worker.
+- **Offline.** `src/service-worker.js` replaces upstream's service worker. It stores the files that the app needs to open and serves them without a connection. Opening the app asks the network first, so that an expired Access session leads to the login. The app itself keeps unsent changes and sends them with the next sync.
 
 ## Data
 
 One Durable Object holds the account. Upstream's API runs inside it, on an `IDynamoUtil` backed by the object's SQLite database.
 
 - An item stays one JSON document with its table and keys. SQL filters by key, and upstream's filter expressions are evaluated on the documents. Unknown expressions fail.
-- **Sync is atomic.** Upstream's `applySafeSync2` starts eight batch writes and then stores the user. The object runs writing requests one after another and commits the writes of a request in one transaction. That replaces revisions, guards and retries, and upstream's sync code stays as it is.
-- R2 holds upstream's snapshots and program revisions, and a nightly backup. R2 writes are not part of the transaction.
+- **Sync is atomic.** Upstream's `applySafeSync2` starts eight batch writes and then stores the user. The object runs requests one after another and commits the writes of a request in one transaction. A request that answers with a server error is rolled back. That replaces revisions, guards and retries, and upstream's sync code stays as it is.
+- R2 holds upstream's snapshots and program revisions in one bucket, with upstream's bucket names as prefixes. R2 writes are not part of the transaction: if one fails, the sync fails and the app repeats it.
+- A second bucket gets a nightly copy of the account that the app can import.
 
 ## Build
 

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Build upstream's web app and API with the overlay applied. `cf build` runs this first (wrangler.config.ts).
 
-The output is build/assets, build/worker/index.js and build/test/smoke.js.
+The output is build/assets and build/worker/index.js.
 """
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -29,6 +31,19 @@ def install():
         stamp.write_text(lock)
 
 
+def service_worker(assets):
+    """Write the service worker with the list of files that the app needs to open offline."""
+    page = (assets / "app/index.html").read_text()
+    files = ["/app/", *re.findall(r'(?:href|src)="(/[^"]+\.\w+(?:\?[^"]*)?)"', page)]
+    files += [f"/{path.relative_to(assets)}" for pattern in ("chunks/*.js", "fonts/*.latin.woff2")
+              for path in sorted(assets.glob(pattern))]
+    # The worker also stores the scripts of other pages, so its version covers all assets.
+    content = b"".join(path.read_bytes() for path in sorted(assets.rglob("*")) if path.is_file())
+    code = (overlay.ROOT / "src/service-worker.js").read_text()
+    (assets / "webpushr-sw.js").write_text(
+        f"const VERSION = {json.dumps(overlay.digest(content)[:12])};\nconst FILES = {json.dumps(files)};\n{code}")
+
+
 def main():
     overlay.apply()
     install()
@@ -41,6 +56,7 @@ def main():
                     ignore=lambda directory, names: [
                         name for name in names
                         if name.endswith(".map") or Path(directory).name == "dist" and name in UNUSED])
+    service_worker(BUILD / "assets")
     upstream(WEBPACK, "--config", str(overlay.ROOT / "webpack.worker.config.cjs"))
 
 

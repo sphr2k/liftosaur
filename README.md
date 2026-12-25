@@ -11,7 +11,7 @@ A private instance of [Liftosaur](https://github.com/astashov/liftosaur) for one
 ```sh
 mise install
 mise run dev      # build and serve http://localhost:8787
-mise run check    # what CI runs: build, types, smoke test in workerd
+mise run check    # what CI runs: build, types, tests in workerd
 ```
 
 | Command | Effect |
@@ -21,6 +21,10 @@ mise run check    # what CI runs: build, types, smoke test in workerd
 | `mise run upgrade` | Moves the submodule to upstream `master` if every rule still applies |
 
 Every rule names one file and must match exactly once. Run `overlay:restore` before you look at upstream's history or edit a rule's target by hand.
+
+## Backup
+
+Every night the Worker copies the account to the bucket `BACKUPS`, in the format of the app's own export: `daily/`, on Sundays also `weekly/`, on the first of a month also `monthly/`. The bucket deletes old copies. To restore one, download it and choose *Import data from JSON file* in the app's settings.
 
 ## Release
 

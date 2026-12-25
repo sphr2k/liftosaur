@@ -11,10 +11,7 @@ module.exports = {
   mode: "production",
   context: upstream,
   target: "es2022",
-  entry: {
-    "worker/index": path.join(__dirname, "src/index.ts"),
-    "test/smoke": path.join(__dirname, "test/smoke.ts"),
-  },
+  entry: { "worker/index": path.join(__dirname, "src/index.ts") },
   output: {
     path: path.join(__dirname, "build"),
     filename: "[name].js",
@@ -39,7 +36,7 @@ module.exports = {
           // Upstream's Babel config would turn this repository's modules into CommonJS.
           {
             test: /\.ts$/,
-            include: [path.join(__dirname, "src"), path.join(__dirname, "test")],
+            include: path.join(__dirname, "src"),
             loader: "esbuild-loader",
             options: { target: "es2024" },
           },
@@ -47,14 +44,19 @@ module.exports = {
         ],
       },
     ],
-    // Inline the dynamic imports, so that every entry is one file.
+    // Inline the dynamic imports, so that the Worker is one file.
     parser: { javascript: { dynamicImportMode: "eager" } },
   },
   resolve: {
     ...lambda.resolve,
     modules: [...modules, "node_modules"],
     // The CommonJS build of react-native-web breaks uniwind's `export *` in an ES module bundle.
-    alias: { ...lambda.resolve.alias, "react-native-web$": path.join(upstream, "node_modules/react-native-web/dist/index.js") },
+    alias: {
+      ...lambda.resolve.alias,
+      "react-native-web$": path.join(upstream, "node_modules/react-native-web/dist/index.js"),
+      rollbar$: path.join(__dirname, "src/rollbar.ts"),
+      fflate$: path.join(__dirname, "src/fflate.ts"),
+    },
   },
   resolveLoader: { modules },
   plugins: [
