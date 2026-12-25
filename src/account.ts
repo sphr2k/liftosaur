@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { DurableObjectState } from "@cloudflare/workers-types";
+import { ApiKeyDao } from "../upstream/lambda/dao/apiKeyDao";
 import { UserDao } from "../upstream/lambda/dao/userDao";
 import type { IDI } from "../upstream/lambda/utils/di";
 import { LogUtil } from "../upstream/lambda/utils/log";
@@ -11,6 +12,8 @@ import { R2Storage } from "./r2";
 
 /** Upstream's id of the one account. */
 const USER_ID = "account";
+/** The name of the portal's API key in the app. */
+const MCP_KEY = "MCP portal";
 
 /** A dependency that has no Cloudflare implementation. Using it fails the request with its name. */
 function unsupported(service: string, methods: object = {}): never {
@@ -56,20 +59,37 @@ export class Account extends DurableObject<Env> {
     };
   }
 
-  /** Requests run one after another. The writes of a request are one transaction, and a failed request writes nothing. */
+  /** Answer a request of the app. */
   public async api(request: Request, email: string): Promise<Response> {
+    return this.handle(request, async () => {
+      const users = new UserDao(this.di);
+      if (!(await users.getLimitedById(USER_ID))) {
+        await users.create(UserDao.build(USER_ID, email, {}));
+      }
+    });
+  }
+
+  /** Answer a request of the MCP portal. Upstream's MCP server wants an API key, so the portal gets one of its own. */
+  public async mcp(request: Request): Promise<Response> {
+    return this.handle(request, async (headers) => {
+      const keys = new ApiKeyDao(this.di);
+      const { key } = (await keys.listByUserId(USER_ID)).find(({ name }) => name === MCP_KEY)
+        ?? (await keys.create(USER_ID, MCP_KEY));
+      headers.set("authorization", `Bearer ${key}`);
+    });
+  }
+
+  /** Requests run one after another. The writes of a request are one transaction, and a failed request writes nothing. */
+  private async handle(request: Request, prepare: (headers: Headers) => Promise<void>): Promise<Response> {
     // Before the queue, so that a slow upload blocks no other device.
     const body = (await request.text()) || undefined;
     return this.exclusive(() =>
       this.ctx.storage.transaction(async (transaction) => {
-        const users = new UserDao(this.di);
-        if (!(await users.getLimitedById(USER_ID))) {
-          await users.create(UserDao.build(USER_ID, email, {}));
-        }
-        const { session } = SessionCookie_build(USER_ID, this.cookieSecret, Date.now());
         const headers = new Headers(request.headers);
+        const { session } = SessionCookie_build(USER_ID, this.cookieSecret, Date.now());
         headers.set("cookie", `session=${session}`);
         headers.set("x-auth-state", "yes");
+        await prepare(headers);
         const response = await handleApi(new Request(request.url, { method: request.method, headers, body }), this.di);
         if (response.status >= 500) transaction.rollback();
         return response;

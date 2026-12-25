@@ -1,0 +1,10 @@
+id: set-times-record
+language: TypeScript
+severity: hint
+files:
+  - lambda/utils/apiv1.ts
+rule:
+  pattern: "{ id: record.id, text: LiftohistorySerializer_serialize(record, user.storage.settings) }"
+fix: >-
+  { id: record.id, text: LiftohistorySerializer_serialize(record, user.storage.settings),
+  ...{ setTimes: setTimes(record, user.storage.settings) } }

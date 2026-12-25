@@ -20,11 +20,12 @@ flowchart LR
 - **One origin.** App and API share one hostname behind Cloudflare Access. Upstream's build constants for its hosts become the page's origin.
 - **Upstream's API runs whole.** The Worker calls `getRawHandler` from `lambda/index.ts` with its own dependencies (`IDI`). No route is copied or rewritten.
 - **Login is Access.** The Worker verifies the Access token, and the Durable Object passes upstream a session for the one account, which it creates on first use. Access decides who may log in. Upstream's own login is not used.
+- **MCP for analysis.** Upstream's MCP server answers on `/mcp`. The MCP portal reaches it through an Access application of its own, whose audience is `MCP_ACCESS_AUD`, and the Durable Object adds an API key for it. Overlay rules add `setTimes` to the history: every set in the order it was logged, with its time.
 
 ## Browser
 
 - **No trackers.** Overlay rules remove Rollbar, Google and Apple scripts from the pages. The Worker replaces the `rollbar` package. Exercise images come from upstream's bucket through the Worker.
-- **Everything unlocked.** Payments are not included, so an overlay rule turns on the features that upstream sells as Premium.
+- **Everything unlocked.** Payments are not included, so overlay rules turn on the features that upstream sells as Premium, in the app and in the API.
 - **Offline.** `src/service-worker.js` replaces upstream's service worker. It stores the files that the app needs to open and serves them without a connection. Opening the app asks the network first, so that an expired Access session leads to the login. The build names scripts and styles by their content, so that one reload loads a new release. The app itself keeps unsent changes and sends them with the next sync.
 
 ## Data

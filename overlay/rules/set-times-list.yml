@@ -1,0 +1,9 @@
+id: set-times-list
+language: TypeScript
+severity: hint
+files:
+  - lambda/utils/apiv1.ts
+# The API and the MCP server tell when each set was logged.
+rule:
+  pattern: "{ id: r.id, text: LiftohistorySerializer_serialize(r, settings) }"
+fix: "{ id: r.id, text: LiftohistorySerializer_serialize(r, settings), setTimes: setTimes(r, settings) }"

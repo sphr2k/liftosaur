@@ -38,6 +38,7 @@ function start(env = {}) {
           HOST: text(HOST),
           ACCESS_ISSUER: text(ACCESS_ISSUER),
           ACCESS_AUD: text("liftosaur"),
+          MCP_ACCESS_AUD: text("portal"),
           ACCOUNT: { type: "durable-object", worker: "liftosaur", exportName: "Account" },
           STORAGE: { type: "r2", name: "storage" },
           BACKUPS: { type: "r2", name: "backups" },
@@ -121,6 +122,54 @@ test("a workout is stored once and survives a restart", async () => {
   await restart();
   assert.deepEqual(ids(await load()), [FIRST]);
   assert.match(JSON.stringify((await api("/api/history")).body), /Fixture/);
+});
+
+test("the MCP portal reads the sets in the order they were logged", async () => {
+  const set = (index, seconds, reps) => ({
+    vtype: "set", id: `s${seconds}`, index, reps: 5, completedReps: reps, isCompleted: true, completedRpe: 8,
+    weight: { value: 50, unit: "kg" }, completedWeight: { value: 50, unit: "kg" }, timestamp: FIRST + seconds * 1000,
+  });
+  const entry = (id, index, sets) => ({
+    vtype: "history_entry", id, index, exercise: { id, equipment: "barbell" }, warmupSets: [], sets,
+  });
+  const record = { ...workout(FIRST), entries: [
+    entry("squat", 0, [set(0, 60, 5), set(1, 180, 4)]),
+    // The second set has no time of its own, only the start of the workout.
+    entry("benchPress", 1, [set(0, 120, 5), set(1, 0, 5)]),
+  ] };
+  assert.equal((await sync("a", await load(), [record])).status, 200);
+
+  const call = async (name, args, audience = "portal") => api("/mcp", {
+    method: "POST",
+    headers: { "cf-access-jwt-assertion": await token(audience) },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+  });
+  const expected = [
+    "2025-12-24T18:14:20Z Squat 1x5 50kg @8",
+    "2025-12-24T18:15:20Z Bench Press 1x5 50kg @8",
+    "2025-12-24T18:16:20Z Squat 1x4 50kg @8",
+  ];
+  const history = await call("get_history", {});
+  assert.deepEqual(history.body.result.structuredContent.records?.[0].setTimes, expected, JSON.stringify(history.body));
+  const single = await call("get_history_record", { id: String(FIRST) });
+  assert.deepEqual(single.body.result.structuredContent.setTimes, expected);
+
+  // Upstream reads these from files.
+  for (const [name, args, content] of [
+    ["get_liftoscript_reference", {}, /Liftoscript/],
+    ["get_liftoscript_examples", {}, /Liftoscript/],
+    ["get_program_design_guide", {}, /program/],
+    ["get_liftograph_reference", {}, /Liftograph/],
+    ["list_exercises", {}, /Bench Press/],
+    ["list_builtin_programs", {}, /gzclp/],
+    ["get_builtin_program", { id: "gzclp" }, /Squat/],
+  ]) {
+    assert.match((await call(name, args)).body.result.content[0].text, content, name);
+  }
+
+  // Each Access application opens only its own part.
+  assert.equal((await call("get_history", {}, "liftosaur")).status, 401);
+  assert.equal((await api("/api/storage", { headers: { "cf-access-jwt-assertion": await token("portal") } })).status, 401);
 });
 
 test("two devices that logged workouts offline end up with the same history", async () => {
