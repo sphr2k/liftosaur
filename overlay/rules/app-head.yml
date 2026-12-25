@@ -12,6 +12,13 @@ rule:
       kind: tag_name
       regex: ^head$
 rewriters:
+  # Workers static assets are sent without a charset. Browsers then read the page and its scripts as Windows-1252.
+  - id: charset
+    language: Html
+    rule:
+      kind: start_tag
+      regex: ^<head>$
+    fix: '<head><meta charset="utf-8" />'
   # The app calls Rollbar as a global. The callback stores the error in this instance's own event log.
   - id: rollbar
     language: Html
@@ -38,6 +45,6 @@ rewriters:
 transform:
   CLEAN:
     rewrite:
-      rewriters: [rollbar, manifest, tracker]
+      rewriters: [charset, rollbar, manifest, tracker]
       source: $HEAD
 fix: $CLEAN
