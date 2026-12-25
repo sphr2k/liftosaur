@@ -1,7 +1,7 @@
 // Runs the built Worker with its Durable Object in workerd.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -137,13 +137,13 @@ test("a sync that fails halfway changes nothing", async () => {
 });
 
 test("a stalled upload blocks no other device", async () => {
-  const stalled = new ReadableStream({ start: (controller) => controller.enqueue(new TextEncoder().encode("{")) });
-  const abort = new AbortController();
-  const upload = api("/api/sync2", { method: "POST", body: stalled, duplex: "half", signal: abort.signal }).catch(() => {});
+  const headers = { "cf-access-jwt-assertion": await token(), "content-length": 1000 };
+  const upload = request(new URL("/api/sync2", await mf.ready), { method: "POST", headers });
+  upload.on("error", () => {});
+  upload.write("{");
   await new Promise((resolve) => setTimeout(resolve, 500));
   const loaded = await Promise.race([load(), new Promise((resolve) => setTimeout(resolve, 5000))]);
-  abort.abort();
-  await upload;
+  upload.destroy();
   assert.equal(loaded?.tempUserId, "account");
 });
 
