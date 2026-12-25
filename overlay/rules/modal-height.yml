@@ -1,0 +1,9 @@
+id: modal-height
+language: Tsx
+severity: hint
+files:
+  - src/navigation/FormSheet.tsx
+# On iOS, vh ignores the browser's toolbar. The content of a long modal was higher than the modal.
+rule:
+  pattern: '"85vh"'
+fix: '"85dvh"'
