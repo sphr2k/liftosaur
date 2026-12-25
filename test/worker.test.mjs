@@ -154,6 +154,19 @@ test("the MCP portal reads the sets in the order they were logged", async () => 
   const single = await call("get_history_record", { id: String(FIRST) });
   assert.deepEqual(single.body.result.structuredContent.setTimes, expected);
 
+  // Upstream reads these from files.
+  for (const [name, args, content] of [
+    ["get_liftoscript_reference", {}, /Liftoscript/],
+    ["get_liftoscript_examples", {}, /Liftoscript/],
+    ["get_program_design_guide", {}, /program/],
+    ["get_liftograph_reference", {}, /Liftograph/],
+    ["list_exercises", {}, /Bench Press/],
+    ["list_builtin_programs", {}, /gzclp/],
+    ["get_builtin_program", { id: "gzclp" }, /Squat/],
+  ]) {
+    assert.match((await call(name, args)).body.result.content[0].text, content, name);
+  }
+
   // Each Access application opens only its own part.
   assert.equal((await call("get_history", {}, "liftosaur")).status, 401);
   assert.equal((await api("/api/storage", { headers: { "cf-access-jwt-assertion": await token("portal") } })).status, 401);

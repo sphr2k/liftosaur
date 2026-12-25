@@ -4,7 +4,9 @@ const { builtinModules } = require("module");
 
 const upstream = path.join(__dirname, "upstream");
 const lambda = require(path.join(upstream, "webpack.lambda.config.js"));
-const { DefinePlugin } = require(path.join(upstream, "node_modules/webpack"));
+const { DefinePlugin, NormalModuleReplacementPlugin } = require(path.join(upstream, "node_modules/webpack"));
+// Upstream's MCP reference reads its texts from files. src/referenceFiles.ts has them.
+const readsReference = (request, { issuer }) => request === "fs" && issuer.endsWith("/lambda/mcp/reference.ts");
 const modules = [path.join(upstream, "node_modules")];
 
 module.exports = {
@@ -19,7 +21,8 @@ module.exports = {
   },
   experiments: { outputModule: true },
   externals: [
-    ({ request }, callback) => {
+    ({ request, contextInfo }, callback) => {
+      if (readsReference(request, contextInfo)) return callback();
       const name = request.replace(/^(node|cloudflare):/, "");
       if (request.startsWith("cloudflare:")) return callback(null, `module ${request}`);
       // Works for `require` and `import`. An ES module external would break `require("stream")`.
@@ -40,6 +43,7 @@ module.exports = {
             loader: "esbuild-loader",
             options: { target: "es2024" },
           },
+          { test: /\.md$/, type: "asset/source" },
           ...lambda.module.rules,
         ],
       },
@@ -61,6 +65,11 @@ module.exports = {
   resolveLoader: { modules },
   plugins: [
     ...lambda.plugins.filter(({ constructor }) => constructor.name === "NormalModuleReplacementPlugin"),
+    new NormalModuleReplacementPlugin(/^fs$/, (resource) => {
+      if (readsReference(resource.request, resource.contextInfo)) {
+        resource.request = path.join(__dirname, "src/referenceFiles.ts");
+      }
+    }),
     new DefinePlugin({
       ...lambda.plugins.find(({ constructor }) => constructor.name === "DefinePlugin").definitions,
       // One origin for the app and the API. The Worker's HOST variable names it.
