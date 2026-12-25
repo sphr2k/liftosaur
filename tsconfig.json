@@ -1,0 +1,5 @@
+{
+  "extends": "./upstream/tsconfig.lambda.json",
+  "compilerOptions": { "noEmit": true, "typeRoots": ["./upstream/node_modules/@types"] },
+  "include": ["src", "test", "upstream/lambda/**/*.d.ts", "upstream/uniwind-types.d.ts", "upstream/src/types/*.d.ts"]
+}

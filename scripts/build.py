@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Build upstream's web app and API with the overlay applied. `cf build` runs this first (wrangler.config.ts).
+
+The output is build/assets, build/worker/index.js and build/test/smoke.js.
+"""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+import overlay
+
+BUILD = overlay.ROOT / "build"
+WEBPACK = "node_modules/.bin/webpack"
+# Not for a private instance: Netlify's proxy rules, the native watch bundle and the marketing pages.
+UNUSED = ["_redirects", "_headers", "watch-bundle.js", "docs", "robots.txt", "llms.txt", ".well-known"]
+
+
+def upstream(*command):
+    subprocess.run(command, cwd=overlay.UPSTREAM, check=True, env={**os.environ, "NODE_ENV": "production"})
+
+
+def install():
+    """Install upstream's dependencies again only if its lockfile changed."""
+    lock = overlay.digest((overlay.UPSTREAM / "package-lock.json").read_bytes())
+    stamp = overlay.UPSTREAM / "node_modules/.liftosaur-lock"
+    if not stamp.exists() or stamp.read_text() != lock:
+        upstream("npm", "ci", "--no-audit", "--no-fund", "--include=dev")
+        stamp.write_text(lock)
+
+
+def main():
+    overlay.apply()
+    install()
+    shutil.rmtree(BUILD, ignore_errors=True)
+    shutil.rmtree(overlay.UPSTREAM / "dist", ignore_errors=True)
+    for task in ("ensure:localdomain", "build:theme", "build:markdown", "build:programs", "build:exercises"):
+        upstream("npm", "run", "--silent", task)
+    upstream(WEBPACK)
+    shutil.copytree(overlay.UPSTREAM / "dist", BUILD / "assets",
+                    ignore=lambda directory, names: [
+                        name for name in names
+                        if name.endswith(".map") or Path(directory).name == "dist" and name in UNUSED])
+    upstream(WEBPACK, "--config", str(overlay.ROOT / "webpack.worker.config.cjs"))
+
+
+if __name__ == "__main__":
+    main()
