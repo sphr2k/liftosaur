@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { DurableObjectState } from "@cloudflare/workers-types";
 import { ApiKeyDao } from "../upstream/lambda/dao/apiKeyDao";
+import { FreeUserDao } from "../upstream/lambda/dao/freeUserDao";
 import { UserDao } from "../upstream/lambda/dao/userDao";
 import type { IDI } from "../upstream/lambda/utils/di";
 import { LogUtil } from "../upstream/lambda/utils/log";
@@ -89,6 +90,9 @@ export class Account extends DurableObject<Env> {
         const { session } = SessionCookie_build(USER_ID, this.cookieSecret, Date.now());
         headers.set("cookie", `session=${session}`);
         headers.set("x-auth-state", "yes");
+        // Payments are not part of this instance. Upstream's free access opens Premium in the app, the API and the MCP server.
+        const freeUsers = new FreeUserDao(this.di);
+        if (!(await freeUsers.verifyKey(USER_ID))) await freeUsers.create(USER_ID, Number.MAX_SAFE_INTEGER, true);
         await prepare(headers);
         const response = await handleApi(new Request(request.url, { method: request.method, headers, body }), this.di);
         if (response.status >= 500) transaction.rollback();

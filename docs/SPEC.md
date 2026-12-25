@@ -25,7 +25,7 @@ flowchart LR
 ## Browser
 
 - **No trackers.** Overlay rules remove Rollbar, Google and Apple scripts from the pages. The Worker replaces the `rollbar` package. Exercise images come from upstream's bucket through the Worker.
-- **Everything unlocked.** Payments are not included, so overlay rules turn on the features that upstream sells as Premium, in the app and in the API.
+- **Everything unlocked.** Payments are not included. The account has upstream's free access, which opens the features that upstream sells as Premium in the app, the API and the MCP server. A new device gets it with its first sync.
 - **Offline.** `src/service-worker.js` replaces upstream's service worker. It stores the files that the app needs to open and serves them without a connection. Opening the app asks the network first, so that an expired Access session leads to the login. The build names scripts and styles by their content, so that one reload loads a new release. The app itself keeps unsent changes and sends them with the next sync.
 
 ## Data
