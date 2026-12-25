@@ -109,6 +109,11 @@ test("only a valid Access token opens the app", async () => {
   assert.equal(headers.get("cache-control"), "private, no-store");
 });
 
+test("the app page says that it is UTF-8", () => {
+  // Browsers look for it in the first 1024 bytes only.
+  assert.match(readFileSync("build/assets/app/index.html").subarray(0, 1024).toString(), /<meta charset="utf-8"/);
+});
+
 test("a workout is stored once and survives a restart", async () => {
   const merged = await sync("a", await load(), [workout(FIRST)]);
   assert.equal(merged.status, 200, JSON.stringify(merged.body));
