@@ -31,6 +31,14 @@ def install():
         stamp.write_text(lock)
 
 
+def version_files(assets):
+    """Name the page's scripts and styles by their content. Upstream names them by its commit, which stays the same
+    when only the overlay changes, so that the service worker would keep the old ones."""
+    page = assets / "app/index.html"
+    page.write_text(re.sub(r'"(/[^"?]+)\?(version|vendor)=\w+"', lambda match: (
+        f'"{match[1]}?{match[2]}={overlay.digest((assets / match[1][1:]).read_bytes())[:12]}"'), page.read_text()))
+
+
 def service_worker(assets):
     """Write the service worker with the list of files that the app needs to open offline."""
     page = (assets / "app/index.html").read_text()
@@ -56,6 +64,7 @@ def main():
                     ignore=lambda directory, names: [
                         name for name in names
                         if name.endswith(".map") or Path(directory).name == "dist" and name in UNUSED])
+    version_files(BUILD / "assets")
     service_worker(BUILD / "assets")
     upstream(WEBPACK, "--config", str(overlay.ROOT / "webpack.worker.config.cjs"))
 
