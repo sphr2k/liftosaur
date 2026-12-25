@@ -1,0 +1,15 @@
+id: page-rollbar
+language: Tsx
+severity: hint
+files:
+  - src/components/page.tsx
+rule:
+  kind: function_declaration
+  has:
+    field: name
+    regex: ^rollbar$
+# The pages call Rollbar as a global.
+fix: |-
+  function rollbar(): string {
+    return "var Rollbar = { configure() {}, error() {} };";
+  }

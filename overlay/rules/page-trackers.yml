@@ -1,0 +1,27 @@
+id: page-trackers
+language: Tsx
+severity: hint
+files:
+  - src/components/page.tsx
+rule:
+  pattern: $HEAD
+  kind: jsx_element
+  has:
+    field: open_tag
+    regex: ^<head>$
+rewriters:
+  - id: tracker
+    language: Tsx
+    rule:
+      any:
+        - kind: jsx_element
+          regex: ^<script[^>]*(appleid|gtag|/consent\.js)
+        - kind: jsx_self_closing_element
+          regex: ^<script[^`]*`[^`]*gtag|^<link rel="preconnect"
+    fix: ""
+transform:
+  CLEAN:
+    rewrite:
+      rewriters: [tracker]
+      source: $HEAD
+fix: $CLEAN

@@ -1,0 +1,43 @@
+id: app-head
+language: Html
+severity: hint
+files:
+  - src/index.html
+rule:
+  pattern: $HEAD
+  kind: element
+  has:
+    kind: start_tag
+    has:
+      kind: tag_name
+      regex: ^head$
+rewriters:
+  # The app calls Rollbar as a global. The callback stores the error in this instance's own event log.
+  - id: rollbar
+    language: Html
+    rule:
+      kind: script_element
+      regex: _rollbarConfig
+    fix: '<script>var Rollbar = { configure() {}, error(...args) { args.at(-1)?.call?.(null, null); } };</script>'
+  # Browsers request the manifest without cookies, and Access rejects that.
+  - id: manifest
+    language: Html
+    rule:
+      kind: element
+      regex: ^<link rel="manifest"
+    fix: '<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />'
+  - id: tracker
+    language: Html
+    rule:
+      any:
+        - kind: script_element
+          regex: appleid|gtag|/consent\.js
+        - kind: element
+          regex: ^<link rel="preconnect"
+    fix: ""
+transform:
+  CLEAN:
+    rewrite:
+      rewriters: [rollbar, manifest, tracker]
+      source: $HEAD
+fix: $CLEAN
