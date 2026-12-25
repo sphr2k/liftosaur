@@ -58,6 +58,8 @@ export class Account extends DurableObject<Env> {
 
   /** Requests run one after another. The writes of a request are one transaction, and a failed request writes nothing. */
   public async api(request: Request, email: string): Promise<Response> {
+    // Before the queue, so that a slow upload blocks no other device.
+    const body = (await request.text()) || undefined;
     return this.exclusive(() =>
       this.ctx.storage.transaction(async (transaction) => {
         const users = new UserDao(this.di);
@@ -68,7 +70,7 @@ export class Account extends DurableObject<Env> {
         const headers = new Headers(request.headers);
         headers.set("cookie", `session=${session}`);
         headers.set("x-auth-state", "yes");
-        const response = await handleApi(new Request(request, { headers }), this.di);
+        const response = await handleApi(new Request(request.url, { method: request.method, headers, body }), this.di);
         if (response.status >= 500) transaction.rollback();
         return response;
       }),

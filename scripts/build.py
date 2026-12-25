@@ -37,8 +37,8 @@ def service_worker(assets):
     files = ["/app/", *re.findall(r'(?:href|src)="(/[^"]+\.\w+(?:\?[^"]*)?)"', page)]
     files += [f"/{path.relative_to(assets)}" for pattern in ("chunks/*.js", "fonts/*.latin.woff2")
               for path in sorted(assets.glob(pattern))]
-    content = b"".join((assets / ("app/index.html" if file == "/app/" else file[1:].split("?")[0])).read_bytes()
-                       for file in files)
+    # The worker also stores the scripts of other pages, so its version covers all assets.
+    content = b"".join(path.read_bytes() for path in sorted(assets.rglob("*")) if path.is_file())
     code = (overlay.ROOT / "src/service-worker.js").read_text()
     (assets / "webpushr-sw.js").write_text(
         f"const VERSION = {json.dumps(overlay.digest(content)[:12])};\nconst FILES = {json.dumps(files)};\n{code}")

@@ -136,6 +136,17 @@ test("a sync that fails halfway changes nothing", async () => {
   assert.equal(stored.originalId, body.storage.originalId);
 });
 
+test("a stalled upload blocks no other device", async () => {
+  const stalled = new ReadableStream({ start: (controller) => controller.enqueue(new TextEncoder().encode("{")) });
+  const abort = new AbortController();
+  const upload = api("/api/sync2", { method: "POST", body: stalled, duplex: "half", signal: abort.signal }).catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const loaded = await Promise.race([load(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+  abort.abort();
+  await upload;
+  assert.equal(loaded?.tempUserId, "account");
+});
+
 test("the nightly backup is a file that the app can import", async () => {
   await sync("a", await load(), [workout(FIRST)]);
   const worker = await mf.getWorker("liftosaur");

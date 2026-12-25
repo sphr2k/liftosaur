@@ -3,7 +3,7 @@
 const CACHE = `liftosaur-${VERSION}`;
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
+  // No skipWaiting: an open app still loads chunks of its own version.
   const files = FILES.map((file) => new Request(file, { cache: "reload" }));
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(files)));
 });
