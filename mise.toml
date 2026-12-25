@@ -1,0 +1,44 @@
+[settings]
+lockfile = true
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
+
+[tools]
+"aqua:ast-grep/ast-grep" = "0.51.3"
+bun = "1.5.0"
+node = "24.24.0"
+
+[tasks.install]
+run = "bun install --frozen-lockfile"
+
+[tasks."overlay:check"]
+description = "Check the overlay rules against the pinned upstream revision"
+run = "python3 scripts/overlay.py check"
+
+[tasks."overlay:restore"]
+description = "Remove the overlay from the submodule"
+run = "python3 scripts/overlay.py restore"
+
+[tasks.upgrade]
+description = "Move the submodule to upstream master if every overlay rule still applies"
+run = "python3 scripts/overlay.py upgrade"
+
+[tasks.build]
+depends = ["install"]
+run = "bunx cf build"
+
+[tasks.types]
+depends = ["build"]
+run = "upstream/node_modules/.bin/tsc -p tsconfig.json"
+
+[tasks.dev]
+description = "Build and serve the app on http://localhost:8787"
+depends = ["install"]
+run = "bunx cf dev"
+
+[tasks.test]
+depends = ["build"]
+run = "node --test --test-timeout=60000 test/*.test.mjs"
+
+# CI runs only this task.
+[tasks.check]
+depends = ["types", "test"]

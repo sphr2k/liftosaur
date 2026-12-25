@@ -1,0 +1,7 @@
+node_modules/
+__pycache__/
+.cloudflare/
+.dev.vars*
+.env*
+/build/
+/.overlay-state.json

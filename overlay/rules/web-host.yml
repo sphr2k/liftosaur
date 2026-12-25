@@ -1,0 +1,20 @@
+id: web-host
+language: JavaScript
+severity: hint
+files:
+  - webpack.config.js
+rule:
+  kind: pair
+  has:
+    field: key
+    regex: ^__HOST__$
+  # The watch bundle has a __HOST__ too, but no __API_HOST__.
+  inside:
+    kind: object
+    has:
+      kind: pair
+      has:
+        field: key
+        regex: ^__API_HOST__$
+fix: |-
+  __HOST__: "globalThis.location.origin"

@@ -1,0 +1,12 @@
+id: web-api-host
+language: JavaScript
+severity: hint
+files:
+  - webpack.config.js
+rule:
+  kind: pair
+  has:
+    field: key
+    regex: ^__API_HOST__$
+fix: |-
+  __API_HOST__: "globalThis.location.origin"
